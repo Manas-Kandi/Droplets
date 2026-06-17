@@ -116,10 +116,13 @@ class DropletShell:
         try:
             readline.read_history_file(histfile)
             readline.set_history_length(1000)
-        except FileNotFoundError:
+        except (FileNotFoundError, PermissionError):
             pass
 
-        atexit.register(readline.write_history_file, histfile)
+        try:
+            atexit.register(readline.write_history_file, histfile)
+        except Exception:
+            pass
 
         # Tab completion for Droplet OS commands
         commands = [

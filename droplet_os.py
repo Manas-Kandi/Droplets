@@ -25,6 +25,7 @@ from enum import Enum
 
 from droplet_fs import DropletFS
 from droplet_engine import DropletEngine, DropletContext, Droplet, Backend
+from droplet_lang import DropletLangCompiler
 
 
 class ProcState(Enum):
@@ -120,6 +121,7 @@ class DropletOS:
             "droplet.run": self._cmd_droplet_run,
             "droplet.list": self._cmd_droplet_list,
             "droplet.kill": self._cmd_droplet_kill,
+            "lang.compile": self._cmd_lang_compile,
         }
 
     def execute(self, command: str) -> str:
@@ -353,7 +355,7 @@ class DropletOS:
     # ── Droplet Commands ──
 
     def _cmd_droplet_run(self, args: List[str]) -> str:
-        """Execute a .drp droplet script."""
+        """Execute a .drp droplet script or compile a .drpl file."""
         if not args:
             return "Usage: droplet.run <path/to/script.drp>"
 
@@ -361,6 +363,11 @@ class DropletOS:
         content, msg = self.fs.read(path)
         if content is None:
             return msg
+
+        if path.endswith(".drpl"):
+            compiler = DropletLangCompiler(self.engine)
+            python_code = compiler.compile_file(content)
+            return f"Compiled {path} to Python:\n{python_code}"
 
         results = []
         for line in content.strip().split("\n"):
@@ -373,6 +380,18 @@ class DropletOS:
                 results.append(f"    {r_line}")
 
         return "\n".join(results)
+
+    def _cmd_lang_compile(self, args: List[str]) -> str:
+        """Compile a .drpl file to Python."""
+        if not args:
+            return "Usage: lang.compile <path/to/source.drpl>"
+        path = args[0]
+        content, msg = self.fs.read(path)
+        if content is None:
+            return msg
+        compiler = DropletLangCompiler(self.engine)
+        python_code = compiler.compile_file(content)
+        return python_code
 
     def _cmd_droplet_list(self, args: List[str]) -> str:
         return f"Active droplets: {len(self.history)} in history"
